@@ -1,0 +1,21 @@
+# Rahasia dan konfigurasi setempat
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+docker-compose.override.yml
+
+# Data
+*.sql
+*.dump
+*.sql.gz
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+frontend/dist/
+.impeccable/
+*.log

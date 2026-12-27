@@ -1,0 +1,61 @@
+name: rosteran
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: rosteran-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: absen
+      POSTGRES_USER: absen
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}
+      TZ: ${TZ:-Asia/Jakarta}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U absen -d absen"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ./backend
+    image: rosteran-backend:latest
+    container_name: rosteran-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://absen:${DB_PASSWORD}@db:5432/absen
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY wajib diisi di .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY wajib diisi di .env}
+      API_PORT: "8172"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Satu-satunya proses yang terhubung ke mesin absen (hanya membaca). Jalankan tepat 1 replika.
+  worker:
+    image: rosteran-backend:latest
+    container_name: rosteran-worker
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://absen:${DB_PASSWORD}@db:5432/absen
+    depends_on:
+      api:
+        condition: service_started
+
+  web:
+    build: ./frontend
+    image: rosteran-web:latest
+    container_name: rosteran-web
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1}
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-18171}:8171"
+
+volumes:
+  dbdata:
