@@ -129,6 +129,8 @@ Menu **Jadwal Shift → Shift**.
 | Scan diterima sebelum masuk / setelah pulang | Rentang scan yang masih dihitung untuk shift itu |
 | Wajib scan pulang | Tanpa scan pulang, status menjadi Tidak lengkap |
 
+Kode shift boleh diganti, maksimal 10 karakter. `OFF`, `C`, `CR`, `CT`, `R`, dan `ROS` tidak bisa dipakai karena berarti libur atau cuti.
+
 Perubahan jam shift juga berlaku untuk tanggal yang sudah lewat. Bila jam kerja berubah mulai tanggal tertentu, buat shift baru.
 
 ### 3.5 Isi jadwal kerja
@@ -196,7 +198,7 @@ Pilih bulan atau rentang tanggal (maksimal 366 hari). Isinya tren, peringkat ter
 
 ## 5. Kode kehadiran
 
-| Kode | Status | Kapan muncul |
+| Kode bawaan | Status | Kapan muncul |
 |---|---|---|
 | H | Hadir | Scan sesuai jadwal |
 | T | Terlambat | Masuk setelah jam shift ditambah toleransi |
@@ -215,6 +217,18 @@ Aturan hitung:
 - Shift malam dicatat pada tanggal mulai shift.
 - Masuk = scan pertama, pulang = scan terakhir dalam rentang shift.
 - Scan orang yang sama dalam 10 menit dihitung satu (bisa diubah di **Pengaturan**).
+
+### Mengganti kode
+
+Menu **Pengaturan → Kode status kehadiran** (Superadmin).
+
+![Pengaturan kode status kehadiran](gambar/kode-status.png)
+
+1. Ubah **Kode** (1–4 huruf atau angka) dan **Keterangan**-nya, misalnya `A` menjadi `TK`.
+2. Tekan **Simpan kode**. Dua status tidak boleh memakai kode yang sama.
+3. Untuk kembali seperti semula: **Isi dengan bawaan**, lalu **Simpan kode**.
+
+Kode baru langsung tampil di Laporan, rincian karyawan, jadwal, dan Excel, termasuk untuk tanggal yang sudah lewat. Cara hitung, warna, dan API tidak berubah.
 
 ## 6. Peran pengguna
 

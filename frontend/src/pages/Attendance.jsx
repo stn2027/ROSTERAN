@@ -62,10 +62,10 @@ function EmployeeDetail({ emp, dateFrom, dateTo, onClose }) {
             <div className="stat"><span className="stat-label">Hadir</span><span className="stat-value">{data.recap.hadir}</span></div>
             <div className="stat"><span className="stat-label">Terlambat</span><span className="stat-value">{data.recap.terlambat}</span></div>
             <div className="stat"><span className="stat-label">Alpa</span><span className={`stat-value ${data.recap.alpa ? 'text-danger' : ''}`}>{data.recap.alpa}</span></div>
-            <div className="stat"><span className="stat-label">S / I / C</span><span className="stat-value">{data.recap.sakit}/{data.recap.izin}/{data.recap.cuti}</span></div>
+            <div className="stat"><span className="stat-label">Sakit / Izin / Cuti</span><span className="stat-value">{data.recap.sakit}/{data.recap.izin}/{data.recap.cuti}</span></div>
             <div className="stat"><span className="stat-label">Jam kerja</span><span className="stat-value">{mins(data.recap.work_minutes)}</span></div>
           </div>
-          <PersonDays days={data.days} showScans />
+          <PersonDays days={data.days} codes={data.status_codes} showScans />
         </>
       )}
     </Modal>
@@ -222,7 +222,7 @@ function Recap({ masters }) {
           <div className="table-wrap"><table>
             <thead><tr>
               {th('Karyawan', 'name')}{th('Kelompok', 'crew_name')}{th('Hari kerja', 'hari_kerja', 'num')}{th('Hadir', 'hadir', 'num')}{th('Telat', 'late_minutes', 'num')}
-              {th('Pulang cepat', 'pulang_cepat', 'num')}{th('Tdk lengkap', 'tidak_lengkap', 'num')}{th('Alpa', 'alpa', 'num')}{th('S', 'sakit', 'num')}{th('I', 'izin', 'num')}{th('C', 'cuti', 'num')}
+              {th('Pulang cepat', 'pulang_cepat', 'num')}{th('Tdk lengkap', 'tidak_lengkap', 'num')}{th('Alpa', 'alpa', 'num')}{th('Sakit', 'sakit', 'num')}{th('Izin', 'izin', 'num')}{th('Cuti', 'cuti', 'num')}
               {th('Masuk libur', 'libur_masuk', 'num')}{th('Tukar shift', 'tukar_shift', 'num')}{th('Jam kerja', 'work_minutes', 'num')}
             </tr></thead>
             <tbody>{res.data.items.map((r) => (

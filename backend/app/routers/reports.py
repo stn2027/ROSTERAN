@@ -9,6 +9,7 @@ from openpyxl.utils import get_column_letter
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from .. import status_codes
 from ..attendance import PRESENT, STATUS_LABELS, DayResult, compute, recap
 from ..db import get_db
 from ..deps import current_user
@@ -23,17 +24,6 @@ MATRIX_MAX_DAYS = 62
 EXPORT_EMPLOYEES = 3000
 WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
 
-# Kode satu sel di matriks bulanan
-CODES = {
-    "hadir": "H", "terlambat": "T", "pulang_cepat": "P", "terlambat_pulang_cepat": "TP", "tidak_lengkap": "TL",
-    "berlangsung": "B", "alpa": "A", "S": "S", "I": "I", "C": "C", "libur": "-", "libur_masuk": "LM",
-    "tanpa_jadwal": "", "tanpa_jadwal_masuk": "M", "belum": "",
-}
-LEGEND = [("H", "Hadir tepat waktu"), ("T", "Terlambat"), ("P", "Pulang cepat"), ("TP", "Terlambat & pulang cepat"),
-          ("TL", "Tidak lengkap (1 scan)"), ("A", "Alpa"), ("S", "Sakit"), ("I", "Izin"), ("C", "Cuti"),
-          ("-", "Libur / OFF"), ("LM", "Masuk hari libur"), ("M", "Masuk tanpa jadwal"), ("B", "Sedang bekerja")]
-FILLS = {"H": "D3EEF1", "T": "FCE8C3", "P": "FCE8C3", "TP": "F9D7A0", "TL": "FFF2CC", "A": "FFD3CD",
-         "S": "DDE2F6", "I": "DDE2F6", "C": "DDE2F6", "-": "EDF1F5", "LM": "B9E3D3", "M": "B9E3D3", "B": "E6F5F7"}
 SIA = {"S", "I", "C"}
 
 
@@ -170,12 +160,13 @@ def attendance_report(
         days = [{"date": (date_from + timedelta(days=i)).isoformat(),
                  "weekday": WEEKDAYS[(date_from + timedelta(days=i)).weekday()],
                  "holiday": holidays.get(date_from + timedelta(days=i))} for i in range(ndays)]
+    codes = status_codes.get_all(db)
     page_rows = rows[(page - 1) * page_size: page * page_size]
     items = []
     for e, dres, c in page_rows:
         item = {**_emp(e), **c}
         if matrix:
-            item["cells"] = [[CODES.get(r.status, ""), r.status] for r in dres]
+            item["cells"] = [[_code(codes, r.status), r.status] for r in dres]
             if employee_id:
                 item["days"] = [r.as_dict() for r in dres]
         items.append(item)
@@ -187,8 +178,16 @@ def attendance_report(
         "top_alpa": _ranking(rows, "alpa"),
         "by_department": _by_group(rows, "department"),
         "by_crew": _by_group(rows, "crew"),
-        "legend": LEGEND, "labels": STATUS_LABELS,
+        "status_codes": codes, "labels": {**STATUS_LABELS, **{s: v["label"] for s, v in codes.items()}},
     }
+
+
+def _code(codes: dict, status: str) -> str:
+    return codes[status]["code"] if status in codes else ""  # belum / tanpa jadwal: sel kosong
+
+
+def _status_fills() -> dict[str, PatternFill]:
+    return {d.status: PatternFill("solid", fgColor=d.fill) for d in status_codes.DEFAULTS}
 
 
 HDR_FONT = Font(bold=True, color="FFFFFF")
@@ -233,6 +232,7 @@ def attendance_report_export(
 ):
     emps, rows, total, trend = _build(db, date_from, date_to, granularity, q, site_id, department_id,
                                       contractor_id, crew_id, employee_id)
+    codes = status_codes.get_all(db)
     fd = lambda d: d.strftime("%d/%m/%Y")  # noqa: E731
     wb = Workbook()
 
@@ -259,7 +259,7 @@ def attendance_report_export(
     gran = {"hari": "Tanggal", "minggu": "Minggu mulai", "bulan": "Bulan"}[granularity]
     ws.cell(row=start - 1, column=1, value="Tren").font = Font(bold=True, size=12)
     _header(ws, start, [gran, "Rata-rata karyawan masuk/hari", "Terjadwal", "Hadir", "Tepat waktu", "Terlambat (x)", "Telat (menit)", "Pulang cepat (x)",
-                        "Tidak lengkap", "Alpa", "S/I/C", "% Kehadiran", "% Terlambat", "% Alpa"])
+                        "Tidak lengkap", "Alpa", "Sakit/Izin/Cuti", "% Kehadiran", "% Terlambat", "% Alpa"])
     for i, t in enumerate(trend, start=start + 1):
         vals = [t["key"], t["avg_masuk"], t["terjadwal"], t["hadir"], t["tepat_waktu"], t["terlambat"], t["late_minutes"], t["pulang_cepat"],
                 t["tidak_lengkap"], t["alpa"], t["sia"], _pct(t["pct_hadir"]), _pct(t["pct_telat"]), _pct(t["pct_alpa"])]
@@ -294,36 +294,33 @@ def attendance_report_export(
     if ndays <= MATRIX_MAX_DAYS:
         ws = wb.create_sheet("Matriks")
         dates = [date_from + timedelta(days=i) for i in range(ndays)]
-        tail = ["Hadir", "Telat", "Alpa", "S", "I", "C"]
+        tail = ["Hadir", "Telat", "Alpa", "Sakit", "Izin", "Cuti"]
         _header(ws, 1, ["PIN", "Nama", "Kelompok"] + [f"{d.day}\n{WEEKDAYS[d.weekday()]}" for d in dates] + tail)
         ws.row_dimensions[1].height = 30
-        fills = {k: PatternFill("solid", fgColor=v) for k, v in FILLS.items()}
+        fills = _status_fills()
         for i, (e, dres, c) in enumerate(rows, start=2):
             ws.cell(row=i, column=1, value=e.pin)
             ws.cell(row=i, column=2, value=e.name)
             ws.cell(row=i, column=3, value=e.crew.name if e.crew else None)
             for j, r in enumerate(dres, start=4):
-                code = CODES.get(r.status, "")
-                cell = ws.cell(row=i, column=j, value=code or None)
+                cell = ws.cell(row=i, column=j, value=_code(codes, r.status) or None)
                 cell.alignment = CENTER
-                if code in fills:
-                    cell.fill = fills[code]
+                if r.status in fills:
+                    cell.fill = fills[r.status]
             for k, v in enumerate([c["hadir"], c["terlambat"], c["alpa"], c["sakit"], c["izin"], c["cuti"]], start=4 + ndays):
                 ws.cell(row=i, column=k, value=v).alignment = CENTER
         ws.freeze_panes = "D2"
-        _widths(ws, [13, 28, 10] + [4.5] * ndays + [7] * len(tail))
+        _widths(ws, [13, 28, 10] + [4.5 if max(len(v["code"]) for v in codes.values()) <= 2 else 6] * ndays + [7] * len(tail))
         lr = len(rows) + 3
         ws.cell(row=lr, column=2, value="Keterangan kode").font = Font(bold=True)
-        for i, (code, label) in enumerate(LEGEND, start=lr + 1):
-            c = ws.cell(row=i, column=1, value=code)
-            c.alignment = CENTER
-            if code in fills:
-                c.fill = fills[code]
-            ws.cell(row=i, column=2, value=label)
+        for i, (status, v) in enumerate(codes.items(), start=lr + 1):
+            c = ws.cell(row=i, column=1, value=v["code"])
+            c.alignment, c.fill = CENTER, fills[status]
+            ws.cell(row=i, column=2, value=v["label"])
 
     # 4. Per orang: tanggal mendatar, satu blok baris per karyawan
     if ndays <= MATRIX_MAX_DAYS:
-        _per_person_sheet(wb, rows, date_from, ndays)
+        _per_person_sheet(wb, rows, date_from, ndays, codes)
 
     # 5. Detail harian
     ws = wb.create_sheet("Detail harian")
@@ -367,10 +364,10 @@ def _hm(t) -> str | None:
     return t.strftime("%H:%M") if t else None
 
 
-def _per_person_sheet(wb: Workbook, rows, date_from: date, ndays: int) -> None:
+def _per_person_sheet(wb: Workbook, rows, date_from: date, ndays: int, codes: dict) -> None:
     ws = wb.create_sheet("Per orang")
     dates = [date_from + timedelta(days=i) for i in range(ndays)]
-    fills = {k: PatternFill("solid", fgColor=v) for k, v in FILLS.items()}
+    fills = _status_fills()
     sub_fill = PatternFill("solid", fgColor="E3EDF3")
     row = 1
     for e, dres, c in rows:
@@ -378,7 +375,7 @@ def _per_person_sheet(wb: Workbook, rows, date_from: date, ndays: int) -> None:
                         + (f"  ·  {e.department.name}" if e.department else ""))
         title.font = Font(bold=True, size=12)
         ws.cell(row=row, column=3, value=(f"Masuk {c['masuk']} hari · Hadir {c['hadir']} · Telat {c['terlambat']}x "
-                                          f"({c['late_minutes']} mnt) · Alpa {c['alpa']} · S/I/C {c['sakit']}/{c['izin']}/{c['cuti']}"))
+                                          f"({c['late_minutes']} mnt) · Alpa {c['alpa']} · Sakit/Izin/Cuti {c['sakit']}/{c['izin']}/{c['cuti']}"))
         row += 1
         hdr = ws.cell(row=row, column=1, value="Tanggal")
         hdr.font, hdr.fill = HDR_FONT, HDR_FILL
@@ -394,16 +391,15 @@ def _per_person_sheet(wb: Workbook, rows, date_from: date, ndays: int) -> None:
             lc.font, lc.fill = Font(bold=True), sub_fill
         for j, r in enumerate(dres, start=2):
             d = r.as_dict()
-            code = CODES.get(r.status, "")
             vals = [d["shift_code"] or ("OFF" if d["slot"] == "off" else None),
                     f'{d["shift_start"]}-{d["shift_end"]}' if d["shift_code"] else None,
                     _hm(r.time_in), _hm(r.time_out), r.late_minutes or None, r.early_minutes or None,
-                    round(r.work_minutes / 60, 1) or None, code or None]
+                    round(r.work_minutes / 60, 1) or None, _code(codes, r.status) or None]
             for k, v in enumerate(vals):
                 cell = ws.cell(row=row + k, column=j, value=v)
                 cell.alignment = CENTER
-                if k == len(vals) - 1 and code in fills:
-                    cell.fill = fills[code]
+                if k == len(vals) - 1 and r.status in fills:
+                    cell.fill = fills[r.status]
                 if k == 4 and v:
                     cell.font = Font(color="9C5700", bold=True)
         row += len(PERSON_ROWS) + 1

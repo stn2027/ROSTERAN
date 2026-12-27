@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from ..attendance import Roster, daterange
+from .. import status_codes
+from ..attendance import OFF_CODES, Roster, daterange
 from ..db import get_db
 from ..deps import audit, current_user, require_admin
 from ..models import (
@@ -56,8 +57,8 @@ class ShiftIn(BaseModel):
     @classmethod
     def up(cls, v: str) -> str:
         v = v.strip().upper()
-        if v == "OFF":
-            raise ValueError("Kode OFF dipakai untuk hari libur")
+        if v in OFF_CODES:
+            raise ValueError(f"Kode {v} dipakai untuk libur atau cuti")
         return v
 
     @field_validator("color")
@@ -346,6 +347,7 @@ def schedule(
     emps = db.scalars(stmt.options(joinedload(Employee.crew)).order_by(Employee.name)
                       .offset((page - 1) * page_size).limit(page_size)).all()
     roster = Roster(db, emps, date_from, date_to)
+    codes = status_codes.get_all(db)
     absences = db.scalars(select(Absence).where(Absence.employee_id.in_([e.id for e in emps] or [0]),
                                                 Absence.date_from <= date_to, Absence.date_to >= date_from)).all()
     days = list(daterange(date_from, date_to))
@@ -357,7 +359,7 @@ def schedule(
             ab = next((a.type for a in absences if a.employee_id == e.id and a.date_from <= d <= a.date_to), None)
             cells.append({"kind": s.kind, "shift_id": s.shift.id if s.shift else None,
                           "code": s.shift.code if s.shift else ((s.off_code or "OFF") if s.kind == "off" else ""),
-                          "color": s.shift.color if s.shift else None, "source": s.source, "absence": ab})
+                          "color": s.shift.color if s.shift else None, "source": s.source, "absence": codes[ab]["code"] if ab else None})
         rows.append({"id": e.id, "pin": e.pin, "nik": e.nik, "name": e.name, "crew_name": e.crew.name if e.crew else None, "cells": cells})
     return {"total": total, "page": page, "page_size": page_size,
             "days": [{"date": d.isoformat(), "weekday": d.weekday(), "holiday": roster.holidays.get(d), "event": roster.events.get(d)} for d in days],
@@ -406,7 +408,7 @@ class CellsIn(BaseModel):
 def set_override_cells(body: CellsIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     """Simpan isi lembar Jadwal Kerja: per sel karyawan x tanggal."""
     by_code = {s.code.upper(): s for s in db.scalars(select(Shift))}
-    bad = sorted({c.code.strip().upper() for c in body.cells if c.code.strip() and c.code.strip().upper() not in by_code and c.code.strip().upper() not in ("OFF", "R", "ROS", "CT", "CR", "C")})
+    bad = sorted({c.code.strip().upper() for c in body.cells if c.code.strip() and c.code.strip().upper() not in by_code and c.code.strip().upper() not in OFF_CODES})
     if bad:
         raise HTTPException(400, f"Kode shift tidak dikenal: {', '.join(bad)}")
     seen = {}
@@ -421,8 +423,8 @@ def set_override_cells(body: CellsIn, db: Session = Depends(get_db), admin: User
             if o:
                 db.delete(o)
             continue
-        sid = None if code in ("OFF", "R", "ROS", "CT", "CR", "C") else by_code[code].id
-        oc = "C" if code in ("R", "ROS", "CR", "C") else ("CT" if code == "CT" else None)
+        sid = None if code in OFF_CODES else by_code[code].id
+        oc = OFF_CODES.get(code)
         if o:
             o.shift_id, o.off_code = sid, oc
         else:

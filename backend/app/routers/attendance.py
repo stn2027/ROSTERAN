@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from ..attendance import DEVIATION_LABELS, STATUS_LABELS, compute, recap
+from .. import status_codes
+from ..attendance import DEVIATION_LABELS, OFF_CODES, STATUS_LABELS, compute, recap
 from ..db import get_db
 from ..deps import audit, current_user, require_admin
 from ..excel import build_sheet, xlsx_response
@@ -157,10 +158,8 @@ def employee_detail(emp_id: int, date_from: date, date_to: date,
     if not e:
         raise HTTPException(404, "Karyawan tidak ditemukan")
     res = compute(db, [e], date_from, date_to)[e.id]
-    return {"employee": _emp(e), "days": [d.as_dict() for d in res], "recap": recap(res)}
-
-
-OFF_CODES = {"OFF": None, "C": "C", "CR": "C", "R": "C", "ROS": "C", "CT": "CT"}
+    return {"employee": _emp(e), "days": [d.as_dict() for d in res], "recap": recap(res),
+            "status_codes": status_codes.get_all(db)}
 
 
 class ActualIn(BaseModel):

@@ -350,6 +350,20 @@ class AppSetting(Base):
     updated_by: Mapped[str | None] = mapped_column(String(50))
 
 
+class StatusCode(Base):
+    """Kode status kehadiran yang diubah dari Pengaturan. Tidak ada baris = bawaan di status_codes.py."""
+
+    __tablename__ = "status_codes"
+
+    status: Mapped[str] = mapped_column(String(30), primary_key=True)
+    code: Mapped[str] = mapped_column(String(4))
+    label: Mapped[str] = mapped_column(String(40))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    updated_by: Mapped[str | None] = mapped_column(String(50))
+
+
 class Fingerprint(Base):
     """Server backup of fingerprint templates (biometric data).
 

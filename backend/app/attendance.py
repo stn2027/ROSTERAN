@@ -46,6 +46,8 @@ from .models import (
     Shift,
 )
 
+# Kode hari tidak masuk di Jadwal Kerja dan koreksi aktual -> off_code. Tidak boleh dipakai sebagai kode shift.
+OFF_CODES = {"OFF": None, "C": "C", "CR": "C", "R": "C", "ROS": "C", "CT": "CT"}
 OFF_CODE_LABELS = {"CT": "Cuti tahunan (CT)", "C": "Cuti roster (C)", "CR": "Cuti roster (C)"}
 STATUS_LABELS = {
     "hadir": "Hadir",

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, download, qs } from '../api.js'
 import Icon from '../components/icons.jsx'
 import { Empty, Loading, Pager, SearchInput, fmtNum, todayISO, useLoad } from '../components/ui.jsx'
-import PersonDays, { CELL_CLASS } from '../components/PersonDays.jsx'
+import PersonDays, { STATUS_CLASS } from '../components/PersonDays.jsx'
 
 const pad = (n) => String(n).padStart(2, '0')
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -163,14 +163,14 @@ function Ranking({ title, rows, unit, onPick, minutes }) {
   )
 }
 
-function PersonCard({ emp }) {
+function PersonCard({ emp, codes }) {
   return (
     <section className="card">
       <div className="card-head-row">
         <h3 className="card-title">{emp.name} <span className="mono muted small">{emp.pin}{emp.crew_name ? ` · ${emp.crew_name}` : ''}{emp.department_name ? ` · ${emp.department_name}` : ''}</span></h3>
-        <span className="muted small">Masuk {emp.masuk} hari · Telat {emp.terlambat || 0}x{emp.late_minutes ? ` (${mins(emp.late_minutes)})` : ''} · Alpa {emp.alpa || 0} · S/I/C {emp.sakit}/{emp.izin}/{emp.cuti} · Jam kerja {mins(emp.work_minutes)}</span>
+        <span className="muted small">Masuk {emp.masuk} hari · Telat {emp.terlambat || 0}x{emp.late_minutes ? ` (${mins(emp.late_minutes)})` : ''} · Alpa {emp.alpa || 0} · Sakit/Izin/Cuti {emp.sakit}/{emp.izin}/{emp.cuti} · Jam kerja {mins(emp.work_minutes)}</span>
       </div>
-      <PersonDays days={emp.days} />
+      <PersonDays days={emp.days} codes={codes} />
     </section>
   )
 }
@@ -280,7 +280,7 @@ export default function Report() {
           {t.terjadwal > 0 && <div className="grid-2">
             <div className="card">
               <LineChart title="Tingkat kehadiran" data={data.trend} valueKey="pct_hadir" color="var(--teal)" gran={gran}
-                detail={(d) => `${d.hadir} hadir · ${d.alpa} alpa · ${d.sia} S/I/C`} />
+                detail={(d) => `${d.hadir} hadir · ${d.alpa} alpa · ${d.sia} Sakit/Izin/Cuti`} />
             </div>
             <div className="card">
               <LineChart title="Keterlambatan (% dari yang hadir)" data={data.trend} valueKey="pct_telat" color="var(--amber)" gran={gran} max={null}
@@ -301,15 +301,15 @@ export default function Report() {
             </div>
           )}
 
-          {f.employee_id && data.items[0]?.days && <PersonCard emp={data.items[0]} />}
+          {f.employee_id && data.items[0]?.days && <PersonCard emp={data.items[0]} codes={data.status_codes} />}
           {f.employee_id && !data.matrix && <p className="muted small">Detail per tanggal ditampilkan untuk rentang sampai 62 hari.</p>}
 
           <section className="card">
             <div className="card-head-row">
               <h3 className="card-title">{data.matrix ? 'Rekap harian per karyawan' : 'Rekap per karyawan'}</h3>
               {data.matrix && (
-                <div className="legend">{data.legend.map(([code, label]) => (
-                  <span key={code} className="legend-item"><span className={`mx ${CELL_CLASS[code] || ''}`}>{code}</span>{label}</span>
+                <div className="legend">{Object.entries(data.status_codes).map(([status, { code, label }]) => (
+                  <span key={status} className="legend-item"><span className={`mx ${STATUS_CLASS[status] || ''}`}>{code}</span>{label}</span>
                 ))}</div>
               )}
             </div>
@@ -324,13 +324,13 @@ export default function Report() {
                         <span>{Number(d.date.slice(8))}</span><small>{d.weekday}</small>
                       </th>
                     ))}
-                    <th className="num">Masuk</th>{t.terjadwal > 0 && <><th className="num">Hadir</th><th className="num">% Hadir</th><th className="num">Telat</th><th className="num">Alpa</th></>}<th className="num">S/I/C</th><th className="num">Jam kerja</th>
+                    <th className="num">Masuk</th>{t.terjadwal > 0 && <><th className="num">Hadir</th><th className="num">% Hadir</th><th className="num">Telat</th><th className="num">Alpa</th></>}<th className="num">Sakit/Izin/Cuti</th><th className="num">Jam kerja</th>
                   </tr></thead>
                   <tbody>{data.items.map((r) => (
                     <tr key={r.id}>
                       <td className="sticky-col"><button type="button" className="link-btn strong" onClick={() => pick(r.id)}>{r.name}</button><div className="mono muted small">{r.pin}{r.crew_name ? ` · ${r.crew_name}` : ''}</div></td>
                       {data.matrix && r.cells.map(([code, status], i) => (
-                        <td key={i} className="mx-cell"><span className={`mx ${CELL_CLASS[code] || ''}`} title={`${fmtD(data.days[i].date)} · ${data.labels[status] || ''}`}>{code}</span></td>
+                        <td key={i} className="mx-cell"><span className={`mx ${STATUS_CLASS[status] || ''}`} title={`${fmtD(data.days[i].date)} · ${data.labels[status] || ''}`}>{code}</span></td>
                       ))}
                       <td className="num">{r.masuk}</td>
                       {t.terjadwal > 0 && <>

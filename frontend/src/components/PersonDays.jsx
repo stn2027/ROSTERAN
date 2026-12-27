@@ -5,13 +5,11 @@ const fmtD = (s) => (s ? s.split('-').reverse().join('/') : '')
 const hm = (v) => (v ? v.slice(11, 16) : '')
 const WEEKDAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 
-export const CODE_OF = {
-  hadir: 'H', terlambat: 'T', pulang_cepat: 'P', terlambat_pulang_cepat: 'TP', tidak_lengkap: 'TL', berlangsung: 'B',
-  alpa: 'A', S: 'S', I: 'I', C: 'C', libur: '-', libur_masuk: 'LM', tanpa_jadwal: '', tanpa_jadwal_masuk: 'M', belum: '',
-}
-export const CELL_CLASS = {
-  H: 'c-ok', T: 'c-warn', P: 'c-warn', TP: 'c-warn2', TL: 'c-note', A: 'c-bad', S: 'c-sia', I: 'c-sia', C: 'c-sia',
-  '-': 'c-off', LM: 'c-extra', M: 'c-extra', B: 'c-ok',
+/* Warna mengikuti status, bukan kodenya: kode bisa diganti di Pengaturan. */
+export const STATUS_CLASS = {
+  hadir: 'c-ok', terlambat: 'c-warn', pulang_cepat: 'c-warn', terlambat_pulang_cepat: 'c-warn2', tidak_lengkap: 'c-note',
+  alpa: 'c-bad', S: 'c-sia', I: 'c-sia', C: 'c-sia', libur: 'c-off', libur_masuk: 'c-extra', tanpa_jadwal_masuk: 'c-extra',
+  berlangsung: 'c-ok',
 }
 
 function TimeVal({ value, date }) {
@@ -29,11 +27,11 @@ const ROWS = [
   ['Telat', (d) => (d.late_minutes ? <span className="text-warn strong">{d.late_minutes}m</span> : '')],
   ['Pulang cepat', (d) => (d.early_minutes ? <span className="text-warn">{d.early_minutes}m</span> : '')],
   ['Jam kerja', (d) => (d.work_minutes ? `${Math.floor(d.work_minutes / 60)}:${pad(d.work_minutes % 60)}` : '')],
-  ['Status', (d) => { const code = CODE_OF[d.status] || ''; return code ? <span className={`mx ${CELL_CLASS[code] || ''}`} title={d.status_label}>{code}</span> : '' }],
+  ['Status', (d, codes) => { const c = codes[d.status]; return c ? <span className={`mx ${STATUS_CLASS[d.status] || ''}`} title={c.label}>{c.code}</span> : '' }],
 ]
 const SCAN_ROW = ['Scan', (d) => (d.scans?.length ? <span className="muted small">{d.scans.map(hm).map((t, i) => <div key={i}>{t}</div>)}</span> : '')]
 
-export default function PersonDays({ days, showScans = false }) {
+export default function PersonDays({ days, codes, showScans = false }) {
   const rows = showScans ? [...ROWS, SCAN_ROW] : ROWS
   return (
     <div className="table-wrap matrix-wrap"><table className="matrix person-days">
@@ -51,7 +49,7 @@ export default function PersonDays({ days, showScans = false }) {
       <tbody>{rows.map(([label, render]) => (
         <tr key={label}>
           <th className="sticky-col row-label">{label}</th>
-          {days.map((d) => <td key={d.date} className="mx-cell mono" title={d.absence_note || d.status_label}>{render(d)}</td>)}
+          {days.map((d) => <td key={d.date} className="mx-cell mono" title={d.absence_note || d.status_label}>{render(d, codes)}</td>)}
         </tr>
       ))}</tbody>
     </table></div>

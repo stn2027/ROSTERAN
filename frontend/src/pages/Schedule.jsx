@@ -195,7 +195,7 @@ function Calendar({ masters, shifts, isAdmin }) {
         {shifts.filter((s) => s.is_active).map((s) => <span key={s.id}><span className="swatch" style={{ background: s.color }} />{s.code} {s.start_time}–{s.end_time}</span>)}
         <span><span className="swatch" style={{ background: 'transparent' }} />OFF</span>
         <span>Sudut gelap: diubah manual</span>
-        <span className="text-danger">S/I/C = Sakit/Izin/Cuti</span>
+        <span className="text-danger">Merah kecil: sakit, izin, atau cuti</span>
       </div>
       <NatCal from={from} to={to} />
       {!grid.data ? <Loading /> : grid.data.rows.length === 0 ? <Empty>Tidak ada karyawan.</Empty> : (

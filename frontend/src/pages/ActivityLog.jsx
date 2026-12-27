@@ -12,6 +12,7 @@ const LABELS = {
   user_update: 'Ubah pengguna',
   user_reset_password: 'Reset password pengguna',
   'settings.update': 'Ubah pengaturan',
+  'status_codes.update': 'Ubah kode status',
   device_create: 'Tambah mesin',
   device_update: 'Ubah mesin',
   device_delete: 'Hapus mesin',

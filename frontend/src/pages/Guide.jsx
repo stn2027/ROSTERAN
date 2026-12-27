@@ -48,6 +48,8 @@ function ShiftTable() {
 
 export default function Guide() {
   const { isSuper } = useAuth()
+  const codes = useLoad(() => api('/settings/status-codes'), [])
+  const kode = (status) => <b>{codes.data?.items.find((i) => i.status === status)?.code ?? '…'}</b>
 
   const toc = [
     ['gambaran', 'Gambaran: organisasi Anda di dalam sistem'],
@@ -176,7 +178,7 @@ export default function Guide() {
                   <tr><td className="nowrap">Toleransi telat</td><td>Kelonggaran sebelum dianggap terlambat. Contoh: 5 menit berarti absen 08:05 masih tepat waktu.</td></tr>
                   <tr><td className="nowrap">Toleransi pulang cepat</td><td>Kelonggaran sebelum dianggap pulang cepat.</td></tr>
                   <tr><td className="nowrap">Scan diterima sebelum masuk / setelah pulang</td><td>Rentang waktu absen yang masih dihitung untuk shift ini. Biasanya tidak perlu diubah.</td></tr>
-                  <tr><td className="nowrap">Wajib scan pulang</td><td>Bila dicentang, karyawan yang tidak absen pulang tercatat <b>TL</b> (tidak lengkap).</td></tr>
+                  <tr><td className="nowrap">Wajib scan pulang</td><td>Bila dicentang, karyawan yang tidak absen pulang tercatat {kode('tidak_lengkap')} (tidak lengkap).</td></tr>
                 </tbody>
               </table>
             </div>
@@ -223,16 +225,16 @@ export default function Guide() {
           </Section>
 
           <Section id="cek" n="8" title="Cek hasilnya">
-            <p>Buka <Link to="/kehadiran">Kehadiran</Link> atau <Link to="/laporan">Laporan</Link>. Bila pengaturannya sudah benar, sebagian besar karyawan berstatus <b>H</b> (hadir). Status yang perlu diperhatikan:</p>
+            <p>Buka <Link to="/kehadiran">Kehadiran</Link> atau <Link to="/laporan">Laporan</Link>. Bila pengaturannya sudah benar, sebagian besar karyawan berstatus {kode('hadir')} (hadir). Status yang perlu diperhatikan:</p>
             <div className="table-wrap">
               <table>
                 <thead><tr><th>Status</th><th>Biasanya karena</th><th>Yang dilakukan admin</th></tr></thead>
                 <tbody>
-                  <tr><td className="nowrap"><b>M</b> masuk tanpa jadwal</td><td>Karyawan belum punya kelompok, atau jadwal Field belum diisi</td><td>Isi kelompok di Karyawan, atau isi Jadwal Kerja</td></tr>
-                  <tr><td className="nowrap"><b>A</b> alpa</td><td>Sakit/izin/cuti belum dicatat, atau jadwalnya salah</td><td>Catat SIA, atau betulkan jadwal</td></tr>
-                  <tr><td className="nowrap"><b>TL</b> tidak lengkap</td><td>Karyawan lupa absen masuk atau pulang</td><td>Cek di Log Scan, konfirmasi ke karyawan</td></tr>
-                  <tr><td className="nowrap"><b>T</b> terlambat (terlalu banyak)</td><td>Jam masuk atau kelonggaran shift tidak sesuai kenyataan</td><td>Periksa shift di langkah 4</td></tr>
-                  <tr><td className="nowrap"><b>LM</b> masuk di hari libur</td><td>Karyawan memang lembur, atau jadwalnya salah OFF</td><td>Betulkan jadwal bila salah</td></tr>
+                  <tr><td className="nowrap">{kode('tanpa_jadwal_masuk')} masuk tanpa jadwal</td><td>Karyawan belum punya kelompok, atau jadwal Field belum diisi</td><td>Isi kelompok di Karyawan, atau isi Jadwal Kerja</td></tr>
+                  <tr><td className="nowrap">{kode('alpa')} alpa</td><td>Sakit/izin/cuti belum dicatat, atau jadwalnya salah</td><td>Catat SIA, atau betulkan jadwal</td></tr>
+                  <tr><td className="nowrap">{kode('tidak_lengkap')} tidak lengkap</td><td>Karyawan lupa absen masuk atau pulang</td><td>Cek di Log Scan, konfirmasi ke karyawan</td></tr>
+                  <tr><td className="nowrap">{kode('terlambat')} terlambat (terlalu banyak)</td><td>Jam masuk atau kelonggaran shift tidak sesuai kenyataan</td><td>Periksa shift di langkah 4</td></tr>
+                  <tr><td className="nowrap">{kode('libur_masuk')} masuk di hari libur</td><td>Karyawan memang lembur, atau jadwalnya salah OFF</td><td>Betulkan jadwal bila salah</td></tr>
                 </tbody>
               </table>
             </div>
@@ -278,7 +280,7 @@ export default function Guide() {
                 <tbody>
                   <tr><td className="nowrap"><b>Setiap hari</b></td><td>Lihat Dashboard. Catat karyawan yang sakit, izin, atau cuti.</td></tr>
                   <tr><td className="nowrap"><b>Sebelum bulan baru</b></td><td>Isi Jadwal Kerja bulan depan untuk semua karyawan Field.</td></tr>
-                  <tr><td className="nowrap"><b>Akhir bulan</b></td><td>Buka Laporan, betulkan yang berstatus M, A, dan TL, lalu <b>Export Excel</b>.</td></tr>
+                  <tr><td className="nowrap"><b>Akhir bulan</b></td><td>Buka Laporan, betulkan yang berstatus {kode('tanpa_jadwal_masuk')}, {kode('alpa')}, dan {kode('tidak_lengkap')}, lalu <b>Export Excel</b>.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -289,7 +291,7 @@ export default function Guide() {
               <ul>
                 <li><Link to="/pengguna">Pengguna</Link>: buat akun untuk HR/admin site. Pilih peran <b>Viewer</b> (hanya melihat) atau <b>Admin</b> (bisa mengatur semua yang ada di panduan ini). Password awal wajib diganti saat pertama masuk.</li>
                 <li><b>Masuk sebagai</b> (di menu Pengguna): melihat aplikasi persis seperti pengguna lain untuk membantu mereka, maksimal 2 jam.</li>
-                <li><Link to="/pengaturan">Pengaturan</Link>: nilai awal untuk shift baru dan seberapa sering data diambil dari mesin.</li>
+                <li><Link to="/pengaturan">Pengaturan</Link>: nilai awal untuk shift baru, seberapa sering data diambil dari mesin, dan kode status kehadiran.</li>
                 <li><Link to="/log-aktivitas">Log Aktivitas</Link>: siapa mengubah apa dan kapan.</li>
               </ul>
             </Section>
